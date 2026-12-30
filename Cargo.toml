@@ -1,9 +1,13 @@
 [package]
 name = "ffmpeg-dev-sys"
-version = "0.1.0"
-edition = "2021"
+version = "0.2.0"
+edition = "2024"
 description = "ffmpeg sys crate"
 license = "MIT"
+readme = "./README.md"
+homepage = "https://github.com/mycrl/ffmpeg-dev-sys"
+repository = "https://github.com/mycrl/ffmpeg-dev-sys"
+authors = ["mycrl <lepidodendraceae@gmail.com>"]
 
 [build-dependencies]
 anyhow = "1.0.80"
