@@ -72,7 +72,7 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
     let prefix = join(out_dir, "./ffmpeg")?;
     if !is_exsit(&prefix) {
         exec(
-            "Invoke-WebRequest -Uri https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip -OutFile ffmpeg.zip",
+            "Invoke-WebRequest -Uri https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip -OutFile ffmpeg.zip",
             out_dir
         )?;
 
@@ -90,10 +90,10 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
 #[cfg(target_os = "linux")]
 fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
     #[cfg(target_arch = "x86_64")]
-    let name = "ffmpeg-n8.1-latest-linux64-lgpl-shared-8.1";
+    let name = "ffmpeg-n9.1-latest-linux64-lgpl-shared-9.1";
 
     #[cfg(target_arch = "aarch64")]
-    let name = "ffmpeg-n8.1-latest-linuxarm64-lgpl-shared-8.1";
+    let name = "ffmpeg-n9.1-latest-linuxarm64-lgpl-shared-9.1";
 
     let prefix = join(out_dir, "./ffmpeg")?;
     if !is_exsit(&prefix) {
@@ -115,7 +115,7 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
 
 #[cfg(target_os = "macos")]
 fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
-    let prefix = exec("brew --prefix ffmpeg@8", out_dir)?.replace('\n', "");
+    let prefix = exec("brew --prefix ffmpeg@9", out_dir)?.replace('\n', "");
     Ok(join(&prefix, "./lib")?)
 }
 
