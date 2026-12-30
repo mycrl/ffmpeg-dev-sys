@@ -53,7 +53,7 @@ fn de_duplicate<T: Eq + Hash, I: Iterator<Item = T>>(input: I) -> Vec<T> {
         set.insert(it);
     }
 
-    set.into_iter().map(|it| it).collect()
+    set.into_iter().collect()
 }
 
 fn search_include(include_prefix: &[String], header: &str) -> Result<String> {
@@ -84,7 +84,7 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
         exec("Remove-Item ./ffmpeg.zip", out_dir)?;
     }
 
-    Ok(join(&prefix, "./lib")?)
+    join(&prefix, "./lib")
 }
 
 #[cfg(target_os = "linux")]
@@ -177,15 +177,33 @@ impl ParseCallbacks for Callbacks {
 
 fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=./build.rs");
+    println!("cargo:rerun-if-env-changed=FFMPEG_DIR");
 
     let is_docs = std::env::var("DOCS_RS").is_ok();
     let out_dir = env::var("OUT_DIR")?;
+    let (ffmpeg_include, ffmpeg_lib) = if let Ok(prefix) = env::var("FFMPEG_DIR") {
+        let include = join(&prefix, "./include")?;
+        let lib = join(&prefix, "./lib")?;
+        if !is_exsit(&include) || !is_exsit(&lib) {
+            return Err(anyhow!(
+                "FFMPEG_DIR must contain include and lib directories: {prefix}"
+            ));
+        }
+
+        (include, Some(lib))
+    } else if is_docs {
+        ("./include".to_string(), None)
+    } else {
+        let lib = find_ffmpeg_prefix(&out_dir)?;
+        let root = Path::new(&lib)
+            .parent()
+            .and_then(Path::to_str)
+            .ok_or_else(|| anyhow!("Failed to resolve FFmpeg root from {lib}."))?;
+        (join(root, "./include")?, Some(lib))
+    };
 
     if !is_docs {
-        println!(
-            "cargo:rustc-link-search=all={}",
-            find_ffmpeg_prefix(&out_dir)?
-        );
+        println!("cargo:rustc-link-search=all={}", ffmpeg_lib.unwrap());
 
         for lib in [
             #[cfg(feature = "avcodec")]
@@ -210,7 +228,7 @@ fn main() -> Result<()> {
     }
 
     let mut builder = bindgen::Builder::default()
-        .clang_args([format!("-I{}", "./include")])
+        .clang_args([format!("-I{ffmpeg_include}")])
         .blocklist_type("max_align_t")
         .opaque_type("__mingw_ldbl_type_t")
         .default_enum_style(bindgen::EnumVariation::Rust {
@@ -310,33 +328,33 @@ fn main() -> Result<()> {
     #[cfg(feature = "avcodec")]
     headers.append(&mut vec!["libavcodec/avcodec.h"]);
 
+    #[cfg(all(feature = "avutil", target_os = "windows"))]
+    {
+        let header_path = join(&out_dir, "hwcontext_d3d11va.h")?;
+        fs::write(
+            &header_path,
+            fs::read_to_string(search_include(
+                std::slice::from_ref(&ffmpeg_include),
+                "libavutil/hwcontext_d3d11va.h",
+            )?)?
+            .replace("#include <d3d11.h>", "")
+            .replace("ID3D11DeviceContext", "void")
+            .replace("ID3D11Device", "void")
+            .replace("ID3D11VideoDevice", "void")
+            .replace("ID3D11VideoContext", "void")
+            .replace("ID3D11Texture2D", "void")
+            .replace("UINT", "uint32_t"),
+        )?;
+
+        builder = builder.header(header_path);
+    }
+
     #[cfg(feature = "avdevice")]
     {
         headers.append(&mut vec!["libavdevice/avdevice.h"]);
 
         #[cfg(target_os = "windows")]
         {
-            // ignore d3d11
-            {
-                let header_path = join(&out_dir, "hwcontext_d3d11va.h")?;
-                fs::write(
-                    &header_path,
-                    fs::read_to_string(search_include(
-                        &["./include".to_string()],
-                        "libavutil/hwcontext_d3d11va.h",
-                    )?)?
-                    .replace("#include <d3d11.h>", "")
-                    .replace("ID3D11DeviceContext", "void")
-                    .replace("ID3D11Device", "void")
-                    .replace("ID3D11VideoDevice", "void")
-                    .replace("ID3D11VideoContext", "void")
-                    .replace("ID3D11Texture2D", "void")
-                    .replace("UINT", "uint32_t"),
-                )?;
-
-                builder = builder.header(header_path);
-            }
-
             #[cfg(feature = "qsv")]
             headers.append(&mut vec!["libavutil/hwcontext_qsv.h"]);
         }
@@ -378,7 +396,7 @@ fn main() -> Result<()> {
     headers.append(&mut vec!["libswscale/swscale.h"]);
 
     for it in headers {
-        builder = builder.header(search_include(&["./include".to_string()], it)?);
+        builder = builder.header(search_include(std::slice::from_ref(&ffmpeg_include), it)?);
     }
 
     #[cfg(any(
