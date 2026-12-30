@@ -72,12 +72,12 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
     let prefix = join(out_dir, "./ffmpeg")?;
     if !is_exsit(&prefix) {
         exec(
-            "Invoke-WebRequest -Uri https://github.com/mycrl/ffmpeg-rs/releases/download/ffmpeg-7.1/ffmpeg-windows-x64-7.1.zip -OutFile ffmpeg.zip", 
+            "Invoke-WebRequest -Uri https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip -OutFile ffmpeg.zip",
             out_dir
         )?;
 
         exec(
-            "Expand-Archive -Path ffmpeg.zip -DestinationPath ./",
+            "Expand-Archive -Path ffmpeg.zip -DestinationPath ./ffmpeg-extract; Move-Item -Path (Get-ChildItem ./ffmpeg-extract -Directory | Select-Object -First 1).FullName -Destination ./ffmpeg; Remove-Item ./ffmpeg-extract -Recurse -Force",
             out_dir,
         )?;
 
@@ -90,23 +90,24 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
 #[cfg(target_os = "linux")]
 fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
     #[cfg(target_arch = "x86_64")]
-    let name = "ffmpeg-linux-x64-7.1";
+    let name = "ffmpeg-n8.1-latest-linux64-lgpl-shared-8.1";
 
     #[cfg(target_arch = "aarch64")]
-    let name = "ffmpeg-linux-aarch64-7.1";
+    let name = "ffmpeg-n8.1-latest-linuxarm64-lgpl-shared-8.1";
 
     let prefix = join(out_dir, "./ffmpeg")?;
     if !is_exsit(&prefix) {
         exec(
             &format!(
-                "wget https://github.com/mycrl/ffmpeg-rs/releases/download/ffmpeg-7.1/{}.zip",
-                name
+                "wget -O {name}.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/{name}.tar.xz",
             ),
             out_dir,
         )?;
 
-        exec(&format!("unzip {}.zip", name), out_dir)?;
-        exec(&format!("rm -f {}.zip", name), out_dir)?;
+        exec(
+            &format!("tar -xf {name}.tar.xz && mv {name} ffmpeg && rm -f {name}.tar.xz"),
+            out_dir,
+        )?;
     }
 
     Ok(join(&prefix, "./lib")?)
@@ -114,7 +115,7 @@ fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
 
 #[cfg(target_os = "macos")]
 fn find_ffmpeg_prefix(out_dir: &str) -> Result<String> {
-    let prefix = exec("brew --prefix ffmpeg@7", out_dir)?.replace('\n', "");
+    let prefix = exec("brew --prefix ffmpeg@8", out_dir)?.replace('\n', "");
     Ok(join(&prefix, "./lib")?)
 }
 
@@ -220,8 +221,6 @@ fn main() -> Result<()> {
             "swresample",
             #[cfg(feature = "swscale")]
             "swscale",
-            #[cfg(feature = "postproc")]
-            "postproc",
         ] {
             println!("cargo:rustc-link-lib={}", lib);
         }
